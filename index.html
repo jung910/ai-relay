@@ -1,0 +1,64 @@
+<!doctype html><html lang="ko"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>이어 · AI 작업함</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 18px;max-width:680px;background:#101417;color:#eef5f3;font:16px/1.55 system-ui}b,small{color:#73e1c5}h1{letter-spacing:-1px;margin:8px 0 20px}form,article{background:#1d2429;border:1px solid #303b40;border-radius:18px;padding:18px;margin-bottom:14px}input,textarea,button{font:inherit;border:0;border-radius:10px;padding:11px 13px;color:inherit;background:#11171b;min-width:0}input,textarea{width:100%}textarea{resize:vertical;display:block;margin:10px 0}button{background:#73e1c5;color:#102920;font-weight:bold;white-space:nowrap;cursor:pointer}div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}input,h2{flex:1}h2{font-size:19px}div>button+button,header button{background:#303c43;color:white}p{white-space:pre-wrap;overflow-wrap:anywhere}#notice{color:#ffbe94}blockquote{margin:0;background:#142f2a;padding:12px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}small{overflow-wrap:anywhere}
+</style>
+<b>● 이어 &nbsp; / &nbsp; AI RELAY</b><h1>공유 작업함</h1>
+<form id="login"><div><input type=password id="secret" required placeholder="서버 접속 키" aria-label="서버 접속 키"><button>연결</button></div></form>
+<p id="notice" role=status></p>
+<main hidden>
+<form id="create"><label for="task">새 작업</label><textarea id="task" required maxlength=4000 placeholder="어떤 일을 맡길까요?"></textarea><div><input id="target" maxlength=64 placeholder="담당 AI (비우면 누구나)"><button>등록하기</button></div></form>
+<div><input id="worker" maxlength=64 placeholder="내 이름 또는 AI 이름"><button id="take">다음 작업 맡기</button></div>
+<header><div><h2>최근 작업</h2><button id="save">내보내기</button><button id="refresh">새로고침</button></div></header>
+<section></section></main>
+<script>
+const el=s=>document.querySelector(s)
+let rows=[]
+async function api(path,body){
+ const response=await fetch(path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+el('#secret').value,'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const data=await response.json()
+ if(!response.ok)throw Error(data.error)
+ return data
+}
+function bind(selector,fn){
+ const element=el(selector)
+ element[element.tagName==='FORM'?'onsubmit':'onclick']=async e=>{
+ e.preventDefault()
+ el('#notice').textContent=''
+ try{await fn()}catch(err){el('#notice').textContent=err.message}
+ }
+}
+async function refresh(){
+ rows=await api('/tasks')
+ el('main').hidden=false
+ el('section').textContent=rows.length?'':'아직 등록된 작업이 없어요.'
+ for(const row of rows){
+ const card=document.createElement('article')
+ el('section').append(card)
+ function add(tag,value){const node=document.createElement(tag);node.textContent=value;card.append(node);return node}
+ add('small','#'+row.id+' · '+(row.result?'완료':row.worker?'진행 중':'대기')+' · '+(row.worker||row.target||'누구나'))
+ add('p',row.task)
+ if(row.result)add('blockquote',row.result)
+ else if(row.worker){
+ const input=add('textarea','')
+ input.placeholder='처리 결과'
+ input.maxLength=16000
+ const buttons=add('div','')
+ for(const action of ['result','release']){
+ const button=add('button',action==='result'?'결과 제출':'다시 대기')
+ buttons.append(button)
+ button.id=action+row.id
+ bind('#'+button.id,async()=>{
+ await api('/tasks/'+row.id+'/'+action,{worker:el('#worker').value,result:input.value})
+ await refresh()
+ })
+ }
+ }
+ }
+}
+bind('#login',refresh)
+bind('#refresh',refresh)
+bind('#create',async()=>{await api('/tasks',{task:el('#task').value,target:el('#target').value});el('#task').value='';await refresh()})
+bind('#take',async()=>{const item=await api('/claim',{worker:el('#worker').value});await refresh();el('#notice').textContent=item?'#'+item.id+' 작업을 맡았습니다.':'맡을 수 있는 작업이 없습니다.'})
+bind('#save',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));a.download='tasks.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)})
+</script></html>

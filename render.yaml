@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: ai-relay
+    runtime: node
+    plan: free
+    buildCommand: node --version
+    startCommand: node server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: RELAY_KEY
+        generateValue: true
