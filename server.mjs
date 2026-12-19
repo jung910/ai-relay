@@ -54,6 +54,16 @@ function same(a, b) {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
+// 쿼리 문자열에서 이름이 name인 값의 원문(퍼센트 인코딩 그대로, +를 공백으로 바꾸지 않음)을 꺼낸다.
+function rawQueryParam(search, name) {
+  for (const part of String(search || '').replace(/^\?/, '').split('&')) {
+    const i = part.indexOf('=')
+    if (i < 0) continue
+    if (part.slice(0, i) === name) return part.slice(i + 1)
+  }
+  return null
+}
+
 function mcpText(text, isError = false) {
   return { content: [{ type: 'text', text }], isError }
 }
@@ -165,10 +175,20 @@ createServer(async (req,res)=>{
   }
   if(req.method==='GET' && path==='/health') return send(200,{ok:true})
   // 인증: Authorization: Bearer <키>, X-Relay-Key: <키>, /mcp 한정 ?key=<키>
+  // ?key=는 퍼센트 인코딩한 값과 키를 그대로 붙인 값(+ 포함)을 모두 받는다.
   const headerToken=Buffer.from(req.headers.authorization || '')
   const headerKey=Buffer.from(String(req.headers['x-relay-key'] ?? ''))
-  const queryKey=path==='/mcp' ? Buffer.from(String(url.searchParams.get('key') ?? '')) : Buffer.from('')
-  const authed=same(headerToken,auth) || same(headerKey,keyBuf) || (queryKey.length>0 && same(queryKey,keyBuf))
+  const queryCandidates=[]
+  if(path==='/mcp'){
+    queryCandidates.push(url.searchParams.get('key') ?? '')
+    const raw=rawQueryParam(url.search,'key')
+    if(raw!==null){
+      queryCandidates.push(raw)
+      try{ queryCandidates.push(decodeURIComponent(raw)) }catch{}
+    }
+  }
+  const queryOk=queryCandidates.some(c=>c.length>0 && same(Buffer.from(c),keyBuf))
+  const authed=same(headerToken,auth) || same(headerKey,keyBuf) || queryOk
   if(!authed) return send(401,{error:'접속 키를 확인하세요.'})
 
   if(path==='/mcp'){

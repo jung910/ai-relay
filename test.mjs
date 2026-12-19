@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
-const key=randomBytes(24).toString('hex')
+let key
+do { key=randomBytes(33).toString('base64') } while (!key.includes('+'))
 const server=spawn(process.execPath,['server.mjs'],{cwd:import.meta.dirname,env:{...process.env,PORT:'3781',DB_PATH:':memory:',RELAY_KEY:key},stdio:'inherit'})
 try {
 await new Promise(resolve=>setTimeout(resolve,500))
@@ -98,6 +99,10 @@ assert.equal((await r.json()).error.code,-32700)
 // ?key= 쿼리 인증, X-Relay-Key 헤더 인증
 r=await mcp(rpc(11,'ping'),{},'?key='+key)
 assert.equal(r.status,200)
+r=await mcp(rpc(11,'ping'),{},'?key='+encodeURIComponent(key))
+assert.equal(r.status,200)
+// '?'가 아닌 다른 경로의 ?key=는 무시한다
+assert.equal((await fetch(base+'/tasks?key='+encodeURIComponent(key))).status,401)
 assert.equal((await r.json()).result!==undefined,true)
 r=await fetch(base+'/mcp',{method:'POST',headers:{'Content-Type':'application/json','X-Relay-Key':key},body:JSON.stringify(rpc(12,'ping'))})
 assert.equal(r.status,200)

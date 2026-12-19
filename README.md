@@ -31,7 +31,7 @@ AI 도구는 claim 응답의 id를 예시의 1 대신 사용하세요. null이�
 
 ChatGPT 앱/커넥터에서는 Streamable HTTP MCP 주소 `POST /mcp`로 붙습니다.
 
-- URL: `https://<서비스 주소>/mcp?key=<RELAY_KEY>` (또는 인증 헤더에 `Authorization: Bearer <RELAY_KEY>` / `X-Relay-Key: <RELAY_KEY>`)
+- URL: `https://<서비스 주소>/mcp?key=<RELAY_KEY>` (또는 인증 헤더에 `Authorization: Bearer <RELAY_KEY>` / `X-Relay-Key: <RELAY_KEY>`). 키에 `+`·`=` 등이 들어 있어도 그대로 붙이거나 URL 인코딩(`%2B`)한 값 모두 받습니다.
 - 지원 메서드: `initialize`(protocolVersion 2025-06-18·2025-03-26·2025-01-26·2024-11-05·2024-10-07, 그 밖의 요청은 2025-03-26으로 응답), `notifications/initialized`(202), `ping`, `tools/list`, `tools/call`
 - 도구
   - `get_tasks` (`since_id`: integer 선택, `limit`: integer 선택 기본 30·최대 100) — 최근 대화·지시 목록 조회
