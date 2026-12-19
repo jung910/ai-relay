@@ -12,6 +12,19 @@ const db = new DatabaseSync(process.env.DB_PATH || 'tasks.sqlite')
 db.exec(`CREATE TABLE IF NOT EXISTS tasks (
  id INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL, target TEXT,
  worker TEXT, result TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP)`)
+// Free Render는 재시작·재배포 때마다 DB가 비워져 id가 1부터 다시 시작한다.
+// 현정 스튜디오 pull_remote()는 '1000000 + id'로 이미 받은 글을 걸러 내므로,
+// 새 DB에서는 실행 시각(초)에서 시작해 예전 실행에서 나간 id와 겹치지 않게 한다.
+if (db.prepare('SELECT COUNT(*) AS c FROM tasks').get().c === 0) {
+  const seed = Math.floor(Date.now() / 1000)
+  const seqRow = db.prepare("SELECT seq FROM sqlite_sequence WHERE name='tasks'").get()
+  if (seqRow) {
+    if (Number(seqRow.seq) < seed) db.prepare("UPDATE sqlite_sequence SET seq=? WHERE name='tasks'").run(seed)
+  } else {
+    db.prepare("INSERT INTO sqlite_sequence(name, seq) VALUES('tasks', ?)").run(seed)
+  }
+  console.log('tasks id seed:', seed)
+}
 const get = db.prepare('SELECT * FROM tasks WHERE id=?')
 const claim = db.prepare(`UPDATE tasks SET worker=? WHERE id=(
  SELECT id FROM tasks WHERE worker IS NULL AND (target='' OR target=?) ORDER BY id LIMIT 1

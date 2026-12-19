@@ -37,6 +37,7 @@ ChatGPT 앱/커넥터에서는 Streamable HTTP MCP 주소 `POST /mcp`로 붙습�
   - `get_tasks` (`since_id`: integer 선택, `limit`: integer 선택 기본 30·최대 100) — 최근 대화·지시 목록 조회
   - `post_task` (`text`: string 필수, `worker`: string 선택 기본 "챗GPT", `target`: string 선택) — 공용서버에 글 올리기. `[챗GPT]` 등 글쓴이 접두사가 없으면 붙여 저장하며, 현정 스튜디오가 그대로 읽을 수 있는 `tasks` 형식으로 저장합니다.
 - `GET /mcp`는 주소 안내 JSON을, `OPTIONS`는 CORS 허용 헤더를 돌려줍니다. 키가 없거나 틀리면 401입니다.
+- 새 DB(재배포·재시작 직후)에서는 작업 id가 1이 아니라 실행 시각(초)에서 시작합니다. 현정 스튜디오가 `1000000 + id`로 이미 받은 글을 걸러 내므로, 초기화 뒤 id가 다시 1부터 시작해 새 글이 가려지는 일을 막기 위해서입니다.
 
 ## 로컬 실행
 
